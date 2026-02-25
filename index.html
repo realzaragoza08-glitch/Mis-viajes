@@ -101,12 +101,35 @@ data(){return{
  nuevoAnio:''
 }},
 methods:{
+normalizeContinent(v){const map={'Europe':'Europa','Africa':'África','Asia':'Asia','North America':'América','South America':'América','Oceania':'Oceanía','Antarctica':'Antártida'};return map[v]||'Otros'},
+countryId(f){return f.properties.GU_A3||f.properties.ADM0_A3||f.id||f.properties.NAME},
+countryName(f){return f.properties.NAME||f.properties.ADMIN||f.properties.SOVEREIGNT||'Sin nombre'},
+showFeature(f){
+ const n=this.countryName(f);
+ if(n==='Northern Cyprus')return false;
+ if(n==='United Kingdom')return false;
+ return true;
+},
 stats(c){const t=Object.values(this.paises).filter(p=>p.c===c).length;const v=this.visitados.filter(i=>this.paises[i]?.c===c).length;return `${v}/${t} (${t?Math.round(v/t*100):0}%)`},
 addExp(){if(this.nuevaExp){this.experiencias.push({t:this.nuevaExp,c:false});this.nuevaExp=''}},
 addAnio(){if(this.nuevoAnio&&!this.planes[this.nuevoAnio])this.planes[this.nuevoAnio]={open:true,paises:[]};this.nuevoAnio=''},
 addPais(a){if(this.nuevoPais[a]){this.planes[a].paises.push(this.nuevoPais[a]);this.nuevoPais[a]=''}},
-initMap(){this.map=L.map('map').setView([20,0],2);fetch('https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json').then(r=>r.json()).then(d=>{this.geo=L.geoJSON(d,{style:f=>({fillColor:this.visitados.includes(f.id)?'#00c897':'#fff',color:'#ccc',weight:1,fillOpacity:.7}),onEachFeature:(f,l)=>{this.paises[f.id]={n:f.properties.name,c:f.properties.continent||'Otros'};l.bindTooltip(f.properties.name);l.on('click',()=>{this.toggle(f.id)})}}).addTo(this.map)})},
-toggle(id){this.visitados.includes(id)?this.visitados=this.visitados.filter(x=>x!==id):this.visitados.push(id);this.geo.setStyle(f=>({fillColor:this.visitados.includes(f.id)?'#00c897':'#fff',color:'#ccc',weight:1,fillOpacity:.7}))}
+initMap(){
+ this.map=L.map('map').setView([20,0],2);
+ fetch('https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_admin_0_map_subunits.geojson').then(r=>r.json()).then(d=>{
+ this.geo=L.geoJSON(d,{
+  filter:f=>this.showFeature(f),
+  style:f=>({fillColor:this.visitados.includes(this.countryId(f))?'#00c897':'#fff',color:'#ccc',weight:1,fillOpacity:.7}),
+  onEachFeature:(f,l)=>{
+   const id=this.countryId(f), name=this.countryName(f), continent=this.normalizeContinent(f.properties.CONTINENT);
+   this.paises[id]={n:name,c:continent};
+   l.bindTooltip(name);
+   l.on('click',()=>{this.toggle(id)});
+  }
+ }).addTo(this.map);
+ })
+},
+toggle(id){this.visitados.includes(id)?this.visitados=this.visitados.filter(x=>x!==id):this.visitados.push(id);this.geo.setStyle(f=>({fillColor:this.visitados.includes(this.countryId(f))?'#00c897':'#fff',color:'#ccc',weight:1,fillOpacity:.7}))}
 },
 watch:{visitados:{deep:true,handler(){localStorage.setItem('visitados',JSON.stringify(this.visitados))}},experiencias:{deep:true,handler(){localStorage.setItem('experiencias',JSON.stringify(this.experiencias))}},planes:{deep:true,handler(){localStorage.setItem('planes',JSON.stringify(this.planes))}},paises:{deep:true,handler(){localStorage.setItem('paises',JSON.stringify(this.paises))}}},
 mounted(){this.initMap()}
